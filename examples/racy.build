@@ -1,0 +1,26 @@
+# BootLens example: deliberately racy / legacy image.
+# Expected: findings covering BL001-BL010. Do not ship anything like this.
+
+[virtual=x86_64,elf +compress] .bootstrap = {
+    startup-x86_64
+}
+
+[+script] .script = {
+    io-pkt-v6-hc -d e1000 -p tcpip &
+    sshd &
+    waitfor /dev/socket 4
+    waitfor /dev/nonexistent0 2
+    pipe &
+    devnp-e1000 &
+    slogger2 &
+    [+session] sh
+}
+
+[type=link] /bin/sh=/proc/boot/sh
+[type=dir perms=0777 uid=0 gid=0] /var/tmp
+
+[perms=0755 uid=0 gid=0] /proc/boot/io-pkt-v6-hc = io-pkt-v6-hc
+[perms=0777 uid=0 gid=0] /etc/shadow = shadow
+[perms=0644 uid=0 gid=0] /etc/passwd = passwd
+[perms=0644 uid=0 gid=0] etc/passwd = passwd.old
+[perms=0755 uid=0 gid=0] /proc/boot/myapp = /home/dev/myapp/build/myapp

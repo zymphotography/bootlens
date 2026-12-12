@@ -1,0 +1,46 @@
+# BootLens example: a lint-clean QNX 8.0 x86_64 (QEMU-style) build file.
+# Every backgrounded service that publishes a namespace path is confirmed
+# with waitfor before anything depends on it. Expected: no findings.
+# NOTE: this is a lint example, not a complete bootable image -- it omits
+# libraries, driver binaries and configuration a real QEMU image needs.
+# For a bootable image use mkqnximage (see CODELAB.md Step 3).
+
+[virtual=x86_64,elf +compress] .bootstrap = {
+    startup-x86_64
+    PATH=/proc/boot procnto-smp-instr
+}
+
+[+script] .script = {
+    procmgr_symlink /proc/boot/libc.so.6 /usr/lib/ldqnx-64.so.2
+    slogger2 &
+    waitfor /dev/slog2 4
+    pipe &
+    waitfor /dev/pipe 4
+    devc-con -n4 &
+    waitfor /dev/con1 4
+    io-sock -m pci -d em &
+    waitfor /dev/socket 10
+    dhcpcd -b
+    sshd &
+    devb-ram ram capacity=65536 &
+    waitfor /dev/ram0 4
+    display_msg BootLens lint-clean example ready
+}
+
+[type=link] /bin/sh=/proc/boot/sh
+[type=link] /usr/bin/sshd=/proc/boot/sshd
+[type=dir perms=0755 uid=0 gid=0] /etc
+[type=dir perms=1777 uid=0 gid=0] /tmp
+[type=dir perms=0755 uid=0 gid=0] /data
+
+[perms=0755 uid=0 gid=0] /proc/boot/slogger2 = slogger2
+[perms=0755 uid=0 gid=0] /proc/boot/pipe = pipe
+[perms=0755 uid=0 gid=0] /proc/boot/io-sock = io-sock
+[perms=0755 uid=0 gid=0] /proc/boot/dhcpcd = dhcpcd
+[perms=0755 uid=0 gid=0] /proc/boot/sshd = sshd
+[perms=0755 uid=0 gid=0] /proc/boot/devb-ram = devb-ram
+[perms=0644 uid=0 gid=0] /etc/passwd = passwd
+[perms=0600 uid=0 gid=0] /etc/ssh/sshd_config = sshd_config
+[data=c] /etc/hostname = {
+    bootlens-qemu
+}
