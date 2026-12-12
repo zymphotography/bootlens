@@ -69,13 +69,21 @@ an accepted/deployed state, and the SDP installer is downloadable.
 1. Run the SDP 8.0 installer for your host OS and accept the defaults.
 2. Open a fresh terminal and load the SDP environment (the installer prints
    the exact command for your platform; on POSIX shells it is typically
-   sourcing `qnxsdp-env.sh` from the install directory).
-   <!-- TODO-VERIFY: exact env-script name/path per host OS from SDP 8.0 docs. -->
+   sourcing `qnxsdp-env.sh` from the install directory). On Windows, from
+   `cmd.exe`:
+
+```bat
+call D:\qnx800\qnxsdp-env.bat
+```
+
+   (adjust `D:\qnx800` to your actual install path).
 3. Verify the tools this codelab uses are on your `PATH`:
 
 ```bash
 which mkifs mkqnximage qcc
 ```
+
+   On Windows: `where mkifs mkqnximage qcc`.
 
 *Expected (illustrative):* three paths inside your SDP installation
 directory.
@@ -122,8 +130,27 @@ for the rest of the codelab.
 **Checkpoint:** QNX boots under QEMU and reaches a shell prompt. Exit QEMU
 (`Ctrl-A x` in the serial console) and continue.
 
+*Recorded run (2026-12-12/13, Windows host):* QNX 8.0.0 x86_64 reached
+`Startup complete` and a root shell; `uname -a` and `pidin` output were
+captured — screenshots in the repo README under `docs/evidence/`.
+
 **Troubleshooting**
 
+- *Windows QEMU rejects `rng-random`:* if `mkqnximage --run` fails with
+  `Parameter 'qom-type' does not accept value 'rng-random'`, the Windows
+  QEMU build lacks that object. Boot the generated image with the
+  equivalent manual command (random-number device omitted), from the
+  directory containing `output/`:
+
+  ```bat
+  qemu-system-x86_64 -smp 2 -cpu max -m 1G ^
+    -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 ^
+    -nographic -kernel output/ifs.bin -serial mon:stdio
+  ```
+
+  Note: this command adds no virtio-net device, so `vtnet0` will not
+  exist and networking is not exercised. If you need networking, add
+  `-netdev user,id=net0 -device virtio-net-pci,netdev=net0` yourself.
 - *QEMU not found:* install QEMU for your host OS and retry; the SDP does
   not bundle it.
 - *Image does not boot:* regenerate with
@@ -355,12 +382,15 @@ From the target shell, run the probe:
 ./ipc_probe 10000
 ```
 
-<!-- TODO-VERIFY: this step has not yet been executed on a QEMU target in
-     the development environment (no SDP/QEMU there). Replace the expected
-     output below with captured target output after the first real run. -->
+*Verification status:* the probe compiles cleanly with the real SDP 8.0
+toolchain — `qcc -Vgcc_ntox86_64 -O2 -Wall -o ipc_probe ipc_probe.c`
+produced a 13,968-byte binary with no warnings (2026-12-13, Windows host;
+screenshot in the repo README under `docs/evidence/`). It has **not yet
+been run on the QNX target**, so the output below is illustrative, not
+measured.
 
-*Expected (illustrative):* one line of round-trip statistics, then a clean
-exit:
+*Expected (illustrative, not yet measured):* one line of round-trip
+statistics, then a clean exit:
 
 ```
 ipc_probe: 10000 round trips, avg <avg> us, min <min> us, max <max> us

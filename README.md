@@ -272,22 +272,50 @@ cd qnx-target && make        # qcc -Vgcc_ntox86_64 (Makefile default) -> ./ipc_p
 ./ipc_probe 10000            # on target: ipc_probe: 10000 round trips, avg … us, min … us, max … us
 ```
 
-### Verification status (honest)
+### Verification status
 
 - The **host analyzer** is plain Python 3 (standard library only) and is
   exercised against `examples/good-qemu.build` and `examples/racy.build`.
   Verified results: `good-qemu.build` (lint-clean example, not a bootable
-  image) → 0 findings, simulated boot-ready ~1.74s (estimate);
-  `racy.build` → 13 findings (3 errors, 10 warnings) covering
-  BL001–BL010, simulated boot-ready ~2.43s (estimate). The unit test
-  suite passes: `python3 -m unittest discover -s tests` → 49 tests, OK.
-- The **QNX target IPC probe** in `qnx-target/` is provided as source +
-  Makefile. It has **not yet been executed on a QEMU target in the
-  development environment used to write this README** (no SDP/QEMU available
-  there). Treat target-side steps as following the SDP 8.0 documentation
-  until the codelab run-through is recorded.
-  <!-- TODO-VERIFY: update this section after the first real QEMU run;
-       replace with the observed boot/probe output. -->
+  image) -> 0 findings, simulated boot-ready ~1.74s (estimate);
+  `racy.build` -> 13 findings (3 errors, 10 warnings) covering
+  BL001-BL010, simulated boot-ready ~2.43s (estimate). The unit test
+  suite passes: `python3 -m unittest discover -s tests` -> 49 tests, OK.
+- **QNX SDP 8.0 + QEMU boot verified on a Windows host (2026-12-12/13).**
+  QNX SDP 8.0 was installed (QNX Software Center, `D:\qnx800`) and
+  `mkqnximage --type=qemu --arch=x86_64 --build` generated the image
+  successfully. The Windows build of QEMU does not support the
+  `rng-random` object that `mkqnximage --run` passes, so the image was
+  booted with the equivalent manual command (random-number device
+  omitted):
+
+  ```
+  qemu-system-x86_64 -smp 2 -cpu max -m 1G ^
+    -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 ^
+    -nographic -kernel output/ifs.bin -serial mon:stdio
+  ```
+
+  QNX 8.0.0 (x86_64) reached `Startup complete` and a root shell;
+  `uname -a` printed
+  `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`, and `pidin`
+  showed the expected services (`io-sock`, `sshd`, `qconn`, `mqueue`,
+  `io-usb-otg`, ...). Networking was not exercised in this run: the
+  manual command added no virtio-net device, so `vtnet0` did not exist
+  and DHCP/sshd had no interface — a limitation of this boot command,
+  recorded here rather than hidden.
+
+  ![QNX 8.0 booting under QEMU to Startup complete](docs/evidence/qnx-qemu-boot.png)
+  ![uname -a on the QNX 8.0 QEMU target](docs/evidence/qnx-uname.png)
+  ![pidin on the QNX 8.0 QEMU target](docs/evidence/qnx-pidin.png)
+
+- The **QNX target IPC probe** in `qnx-target/` compiles cleanly with
+  the real SDP 8.0 toolchain:
+  `qcc -Vgcc_ntox86_64 -O2 -Wall -o ipc_probe ipc_probe.c` produced a
+  13,968-byte binary with no warnings. It has **not yet been run on
+  the QNX target** — no round-trip numbers are claimed until that run
+  is recorded.
+
+  ![ipc_probe compiled with the SDP 8.0 qcc toolchain](docs/evidence/qnx-probe-build.png)
 
 ## Repository layout
 
@@ -298,6 +326,7 @@ examples/
   good-qemu.build    lint-clean QEMU x86_64-style build file (not bootable)
   racy.build         deliberately racy build file for demonstration
 qnx-target/          native message-passing IPC probe (C) + Makefile
+docs/evidence/       QEMU boot / uname / pidin / probe-build screenshots
 README.md            this file
 CODELAB.md           90-minute hands-on tutorial
 DEMO_SCRIPT.md       <3-minute demo video script
